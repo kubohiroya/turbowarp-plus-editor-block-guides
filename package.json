@@ -1,0 +1,40 @@
+{
+  "name": "@kubohiroya/turbowarp-plus-editor-block-guides",
+  "version": "0.1.0",
+  "description": "Guides that point at blocks in a Scratch Blocks workspace for TurboWarp Plus Editor: yellow bands through each block and ticks on the scrollbars",
+  "type": "module",
+  "license": "MPL-2.0",
+  "author": "Hiroya Kubo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubohiroya/turbowarp-plus-editor-block-guides.git"
+  },
+  "main": "./dist/block-guides.js",
+  "types": "./dist/block-guides.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/block-guides.d.ts",
+      "default": "./dist/block-guides.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "tsconfig.json",
+    "README.md",
+    "README.ja.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test test/*.test.ts",
+    "test:browser": "npm run build && node --test test/*.browser.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "jsdom": "26.1.0",
+    "typescript": "6.0.3"
+  }
+}
