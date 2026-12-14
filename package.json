@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-plus-editor-block-guides",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Guides that point at blocks in a Scratch Blocks workspace for TurboWarp Plus Editor: yellow bands through each block and ticks on the scrollbars",
   "type": "module",
   "license": "MPL-2.0",
