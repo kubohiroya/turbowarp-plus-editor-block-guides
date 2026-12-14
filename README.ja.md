@@ -21,6 +21,8 @@ guides?.dispose();
 
 下位の `attachBlockGuides(surface, targets, readMetrics, readScale, {canvas, active})` は、渡した SVG グループにガイドを描き、`schedule()`（ワークスペースが動いた後）、`resize()`（ブロックが動いた、または表示領域の大きさが変わった後）、`dispose()` を返します。
 
+`markWorkspaceBlocks` が返すハンドルには、`dispose()` のほかに `blockIds()`（印を付けたブロックのうち、まだワークスペースにあるものの ID）があります。ガイドの層には、パッケージが export する `blockGuideBandsClass`（`tw-block-guides`）と `blockGuideScrollMarksClass`（`tw-block-guide-scroll-marks`）のクラスが付きます。
+
 スタイルシートはパッケージがページに自分で加えます。色は `--tw-block-guide-color` と `--tw-block-guide-edge` で変えられます。
 
 ## 開発
