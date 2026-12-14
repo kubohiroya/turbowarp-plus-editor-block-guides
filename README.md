@@ -21,6 +21,8 @@ guides?.dispose();
 
 `attachBlockGuides(surface, targets, readMetrics, readScale, {canvas, active})` is the lower level: it draws guides to the given SVG groups and returns `schedule()` to call after the workspace moved, `resize()` after the blocks moved or the surface changed size, and `dispose()`.
 
+`markWorkspaceBlocks` returns a handle with `blockIds()`, the ids of the marked blocks that are still in the workspace, and `dispose()`. The layers carry the classes `blockGuideBandsClass` (`tw-block-guides`) and `blockGuideScrollMarksClass` (`tw-block-guide-scroll-marks`), which the package exports.
+
 The package adds its stylesheet to the page itself. `--tw-block-guide-color` and `--tw-block-guide-edge` change the colours.
 
 ## Development
