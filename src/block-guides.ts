@@ -20,6 +20,8 @@ export interface BlockGuideOptions {
     canvas?: SVGGElement | null;
     /** The target whose guides are drawn stronger. */
     active?: Element | null;
+    /** Fit both bands to the block and keep overlapping secondary matches faint. */
+    matchBounds?: boolean;
 }
 
 export interface BlockGuides {
@@ -52,11 +54,16 @@ const style = `.${blockGuideBandsClass}, .${blockGuideScrollMarksClass} {
     .${blockGuideBandsClass}, .${blockGuideScrollMarksClass} { forced-color-adjust: none; }
 }`;
 
-function addStyle(document: Document) {
-    if (document.getElementById(styleId)) return;
+// The comparison view may already have installed the base style from an older bundle.
+const matchStyle = `.${blockGuideBandsClass}[data-match-bounds] rect { fill-opacity: .5; }
+.${blockGuideBandsClass}[data-match-bounds] rect[data-hover] { fill-opacity: .7; }
+.${blockGuideBandsClass} .tw-block-guide-secondary { opacity: .12; }`;
+
+function addStyle(document: Document, id: string, css: string) {
+    if (document.getElementById(id)) return;
     const element = document.createElement('style');
-    element.id = styleId;
-    element.textContent = style;
+    element.id = id;
+    element.textContent = css;
     (document.head ?? document.documentElement).append(element);
 }
 
@@ -122,27 +129,34 @@ export function attachBlockGuides(surface: HTMLElement, targets: readonly Elemen
     const canvas = options.canvas ?? surface.querySelector<SVGGElement>('.blocklyBlockCanvas');
     const window = surface.ownerDocument.defaultView;
     if (!canvas || !window || !targets.length) return;
-    addStyle(surface.ownerDocument);
+    addStyle(surface.ownerDocument, styleId, style);
+    if (options.matchBounds) addStyle(surface.ownerDocument, styleId + '-match', matchStyle);
     const layer = guideLayer(surface.ownerDocument, blockGuideBandsClass);
     canvas.before(layer);
     const unique = [...new Set(targets)];
     const active = options.active ? unique.indexOf(options.active) : -1;
+    // Composite the secondary bands together so even a whole stack on the same axis stays faint.
+    const secondary = options.matchBounds ? guideLayer(surface.ownerDocument, 'tw-block-guide-secondary') : layer;
+    if (secondary !== layer) {
+        layer.setAttribute('data-match-bounds', '');
+        layer.append(secondary);
+    }
     const locations = unique.map((target, index) => {
         // The block's SVG group can include connected blocks and inputs. Its path measures just this block.
         const shape = Array.from(target.children).find(child => child.classList.contains('blocklyPath')) ?? target;
-        const vertical = guideRect(layer);
-        const horizontal = guideRect(layer);
-        vertical.setAttribute('width', String(bandWidth));
+        const parent = index === active ? layer : secondary;
+        const vertical = guideRect(parent);
+        const horizontal = guideRect(parent);
         vertical.setAttribute('height', '100%');
         vertical.setAttribute('data-block-guide', 'x');
-        horizontal.setAttribute('height', String(bandWidth));
         horizontal.setAttribute('width', '100%');
         horizontal.setAttribute('data-block-guide', 'y');
         if (index === active) {
             vertical.setAttribute('data-active', '');
             horizontal.setAttribute('data-active', '');
         }
-        return {shape, vertical, horizontal, point: undefined as DOMPoint | undefined, x: NaN, y: NaN};
+        return {shape, vertical, horizontal, point: undefined as DOMPoint | undefined,
+            canvasWidth: 0, canvasHeight: 0, x: NaN, y: NaN, width: bandWidth, height: bandWidth};
     });
     const horizontal = scrollbarGuides(surface, true, locations.length, active);
     const vertical = scrollbarGuides(surface, false, locations.length, active);
@@ -154,8 +168,8 @@ export function attachBlockGuides(surface: HTMLElement, targets: readonly Elemen
         const matrix = pointer && layer.getScreenCTM?.();
         const point = matrix && pointer && new window.DOMPoint(pointer.x, pointer.y).matrixTransform(matrix.inverse());
         for (const item of locations) {
-            item.vertical.toggleAttribute('data-hover', !!point && Math.abs(point.x - item.x) <= bandWidth / 2);
-            item.horizontal.toggleAttribute('data-hover', !!point && Math.abs(point.y - item.y) <= bandWidth / 2);
+            item.vertical.toggleAttribute('data-hover', !!point && Math.abs(point.x - item.x) <= item.width / 2);
+            item.horizontal.toggleAttribute('data-hover', !!point && Math.abs(point.y - item.y) <= item.height / 2);
         }
     };
     const update = () => {
@@ -168,15 +182,28 @@ export function attachBlockGuides(surface: HTMLElement, targets: readonly Elemen
         const scale = readScale();
         const xs: number[] = [], ys: number[] = [];
         for (const item of locations) {
-            if (measure || !item.point) {
-                const box = item.shape.getBoundingClientRect();
-                item.point = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(toCanvas);
+            if (measure || !item.point || (options.matchBounds && !item.canvasWidth)) {
+                // Scratch hides offscreen stacks with display:none. Their client rect is empty,
+                // but the SVG path and its transform still describe the block in canvas units.
+                const shape = item.shape as SVGGraphicsElement;
+                const matrix = options.matchBounds && typeof shape.getBBox === 'function' ? shape.getScreenCTM() : null;
+                const box = matrix ? shape.getBBox() : shape.getBoundingClientRect();
+                const transform = matrix ? toCanvas.multiply(matrix) : toCanvas;
+                item.canvasWidth = box.width * Math.abs(transform.a);
+                item.canvasHeight = box.height * Math.abs(transform.d);
+                item.point = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(transform);
             }
             const point = item.point.matrixTransform(fromCanvas);
             item.x = point.x;
             item.y = point.y;
-            item.vertical.setAttribute('x', String(point.x - bandWidth / 2));
-            item.horizontal.setAttribute('y', String(point.y - bandWidth / 2));
+            if (options.matchBounds) {
+                item.width = item.canvasWidth * Math.abs(fromCanvas.a);
+                item.height = item.canvasHeight * Math.abs(fromCanvas.d);
+            }
+            item.vertical.setAttribute('width', String(item.width));
+            item.horizontal.setAttribute('height', String(item.height));
+            item.vertical.setAttribute('x', String(point.x - item.width / 2));
+            item.horizontal.setAttribute('y', String(point.y - item.height / 2));
             xs.push(item.point.x * scale);
             ys.push(item.point.y * scale);
         }
@@ -237,7 +264,7 @@ export interface WorkspaceBlockGuides {
  * dispose themselves. Returns nothing when none of the blocks is in the workspace.
  */
 export function markWorkspaceBlocks(workspace: GuideWorkspace, blockIds: readonly string[],
-    options: {active?: string | null} = {}): WorkspaceBlockGuides | undefined {
+    options: {active?: string | null; matchBounds?: boolean} = {}): WorkspaceBlockGuides | undefined {
     const svg = workspace.getParentSvg();
     const surface = svg?.parentElement;
     const window = surface?.ownerDocument.defaultView;
@@ -263,7 +290,7 @@ export function markWorkspaceBlocks(workspace: GuideWorkspace, blockIds: readonl
         }
         if (roots.length) {
             guides = attachBlockGuides(surface, roots, () => workspace.getMetrics?.(), () => workspace.scale ?? 1,
-                {canvas: workspace.getCanvas?.(), active});
+                {canvas: workspace.getCanvas?.(), active, matchBounds: options.matchBounds});
         }
         return Boolean(guides);
     };

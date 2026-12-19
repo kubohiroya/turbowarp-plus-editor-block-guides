@@ -23,6 +23,8 @@ guides?.dispose();
 
 `markWorkspaceBlocks` は、スクロールとズーム（`workspace.translate`）とブロックの変更（変更リスナー）に追従します。ワークスペースから消えたブロックのガイドは消えます。すべて消えたとき（別のスプライトに切り替えたときなど）は、ガイド自体を片付けます。
 
+作品内検索では `{active: blockId, matchBounds: true}` を渡します。縦帯の幅と横帯の高さをブロック本体に合わせ、選択中以外の帯は重なっても薄く表示します。省略すると比較画面用の固定幅の帯を描きます。
+
 下位の `attachBlockGuides(surface, targets, readMetrics, readScale, {canvas, active})` は、渡した SVG グループにガイドを描き、`schedule()`（ワークスペースが動いた後）、`resize()`（ブロックが動いた、または表示領域の大きさが変わった後）、`dispose()` を返します。
 
 `markWorkspaceBlocks` が返すハンドルには、`dispose()` のほかに `blockIds()`（印を付けたブロックのうち、まだワークスペースにあるものの ID）があります。ガイドの層には、パッケージが export する `blockGuideBandsClass`（`tw-block-guides`）と `blockGuideScrollMarksClass`（`tw-block-guide-scroll-marks`）のクラスが付きます。
