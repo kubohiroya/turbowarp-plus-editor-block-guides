@@ -81,3 +81,50 @@ test('the guides line up with the blocks, follow the workspace and mark the acti
     await expect(horizontal.nth(0)).toHaveCSS('fill-opacity', '0.25');
     assert.deepEqual(errors, []);
 });
+
+test('search bands fit the path through zoom and pan, keeping other matches faint even on hover', async t => {
+    const browser = await chromium.launch({headless: true});
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.setContent(html);
+    const library = await readFile(new URL('../dist/block-guides.js', import.meta.url), 'utf8');
+    await page.addScriptTag({type: 'module', content: `${library}
+        const canvas = document.querySelector('.blocklyBlockCanvas');
+        // The comparison view may have loaded the previous shared stylesheet first.
+        document.head.insertAdjacentHTML('beforeend',
+            '<style id="tw-block-guides-style">.tw-block-guides rect[data-active] {fill-opacity:.45}</style>');
+        const a = document.querySelector('#a');
+        a.insertAdjacentHTML('beforeend', '<g><rect y="22" width="100" height="90"/></g>');
+        const copy = a.cloneNode(true);
+        copy.id = 'copy';
+        copy.style.display = 'none';
+        canvas.append(copy);
+        window.handle = attachBlockGuides(document.querySelector('#surface'), [a, copy, document.querySelector('#b')],
+            () => null, () => 1, {active: document.querySelector('#b'), matchBounds: true});
+    `});
+    const secondary = page.locator('.tw-block-guide-secondary');
+    await expect(secondary.locator('rect')).toHaveCount(4);
+    await expect(secondary).toHaveCSS('opacity', '0.12');
+    await expect(page.locator('[data-block-guide="x"][data-active]')).toHaveCSS('fill-opacity', '0.5');
+    const vertical = secondary.locator('[data-block-guide="x"]').first();
+    const horizontal = secondary.locator('[data-block-guide="y"]').first();
+    const fits = async () => {
+        const box = await page.locator('#a > path').boundingBox();
+        await expect.poll(() => vertical.boundingBox()).toMatchObject({x: box!.x, width: box!.width});
+        await expect.poll(() => horizontal.boundingBox()).toMatchObject({y: box!.y, height: box!.height});
+    };
+    await fits();
+    await expect.poll(() => secondary.locator('[data-block-guide="x"]').last().boundingBox())
+        .toMatchObject({x: 45, width: 60});
+    await page.mouse.move(47, 3);
+    await expect(vertical).toHaveCSS('fill-opacity', '0.7');
+    await expect(horizontal).toHaveCSS('fill-opacity', '0.5');
+    await page.evaluate(() => {
+        document.querySelector('.blocklyBlockCanvas')!.setAttribute('transform', 'translate(80,50) scale(0.75)');
+        (window as unknown as {handle: {schedule(): void}}).handle.schedule();
+    });
+    await fits();
+    await expect(vertical).toHaveCSS('fill-opacity', '0.5');
+    await expect(page.locator('[data-block-guide="x"][data-active]')).toHaveAttribute('width', '45');
+    await expect(page.locator('[data-block-guide="y"][data-active]')).toHaveAttribute('height', '22.5');
+});
