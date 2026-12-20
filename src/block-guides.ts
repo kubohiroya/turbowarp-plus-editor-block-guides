@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /**
- * Yellow guides that point at blocks in a Scratch Blocks workspace: a vertical and a horizontal band
+ * Guides that point at blocks in a Scratch Blocks workspace: a vertical and a horizontal band
  * through each block, behind the blocks, and a tick for each block on the workspace's scrollbars, so a
  * block can be found even when it is scrolled out of view. Moving the pointer over a band darkens it.
  * One block can be marked active; its guides are drawn stronger than the rest.
@@ -57,7 +57,10 @@ const style = `.${blockGuideBandsClass}, .${blockGuideScrollMarksClass} {
 // The comparison view may already have installed the base style from an older bundle.
 const matchStyle = `.${blockGuideBandsClass}[data-match-bounds] rect { fill-opacity: .5; }
 .${blockGuideBandsClass}[data-match-bounds] rect[data-hover] { fill-opacity: .7; }
-.${blockGuideBandsClass} .tw-block-guide-secondary { opacity: .12; }`;
+.${blockGuideBandsClass} .tw-block-guide-secondary { fill: #808080; opacity: .12; }
+.${blockGuideScrollMarksClass}[data-match-bounds] rect:not([data-active]) {
+    fill: #bdbdbd; stroke: #808080;
+}`;
 
 function addStyle(document: Document, id: string, css: string) {
     if (document.getElementById(id)) return;
@@ -80,12 +83,13 @@ function guideRect(layer: SVGGElement) {
     return rect;
 }
 
-function scrollbarGuides(surface: HTMLElement, horizontal: boolean, count: number, active: number) {
+function scrollbarGuides(surface: HTMLElement, horizontal: boolean, count: number, active: number, matchBounds?: boolean) {
     const axis = horizontal ? 'Horizontal' : 'Vertical';
     const track = surface.querySelector<SVGRectElement>(
         `.blocklyMainWorkspaceScrollbar.blocklyScrollbar${axis} .blocklyScrollbarBackground`);
     if (!track?.parentElement) return;
     const layer = guideLayer(surface.ownerDocument, blockGuideScrollMarksClass);
+    if (matchBounds) layer.setAttribute('data-match-bounds', '');
     track.parentElement.append(layer);
     const position = horizontal ? 'x' : 'y';
     const length = horizontal ? 'width' : 'height';
@@ -158,8 +162,8 @@ export function attachBlockGuides(surface: HTMLElement, targets: readonly Elemen
         return {shape, vertical, horizontal, point: undefined as DOMPoint | undefined,
             canvasWidth: 0, canvasHeight: 0, x: NaN, y: NaN, width: bandWidth, height: bandWidth};
     });
-    const horizontal = scrollbarGuides(surface, true, locations.length, active);
-    const vertical = scrollbarGuides(surface, false, locations.length, active);
+    const horizontal = scrollbarGuides(surface, true, locations.length, active, options.matchBounds);
+    const vertical = scrollbarGuides(surface, false, locations.length, active, options.matchBounds);
     let pointer: {x: number; y: number} | undefined;
     let request: number | undefined;
     let measure = true;

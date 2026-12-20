@@ -61,6 +61,7 @@ test('the guides line up with the blocks, follow the workspace and mark the acti
         }
     };
     await aligned();
+    await expect(vertical.nth(0)).toHaveCSS('fill', 'rgb(250, 204, 21)');
     await expect(vertical.nth(0)).toHaveCSS('fill-opacity', '0.25');
     await expect(vertical.nth(1)).toHaveCSS('fill-opacity', '0.45');
 
@@ -69,6 +70,7 @@ test('the guides line up with the blocks, follow the workspace and mark the acti
     await expect(ticks).toHaveCount(2);
     await expect.poll(async () => Number(await ticks.last().getAttribute('x')) + 2.5).toBeCloseTo(390 * 150 / 300, 0);
     await expect(ticks.last()).toHaveCSS('fill-opacity', '1');
+    await expect(ticks.first()).toHaveCSS('fill', 'rgb(250, 204, 21)');
 
     // Scrolling moves the canvas through translate, and the bands move with the blocks.
     await page.evaluate(() => (window as unknown as {workspace: {translate(x: number, y: number): void}}).workspace.translate(-40, 5));
@@ -92,7 +94,7 @@ test('search bands fit the path through zoom and pan, keeping other matches fain
         const canvas = document.querySelector('.blocklyBlockCanvas');
         // The comparison view may have loaded the previous shared stylesheet first.
         document.head.insertAdjacentHTML('beforeend',
-            '<style id="tw-block-guides-style">.tw-block-guides rect[data-active] {fill-opacity:.45}</style>');
+            '<style id="tw-block-guides-style">.tw-block-guides, .tw-block-guide-scroll-marks {fill:#facc15} .tw-block-guides rect[data-active] {fill-opacity:.45}</style>');
         const a = document.querySelector('#a');
         a.insertAdjacentHTML('beforeend', '<g><rect y="22" width="100" height="90"/></g>');
         const copy = a.cloneNode(true);
@@ -100,11 +102,18 @@ test('search bands fit the path through zoom and pan, keeping other matches fain
         copy.style.display = 'none';
         canvas.append(copy);
         window.handle = attachBlockGuides(document.querySelector('#surface'), [a, copy, document.querySelector('#b')],
-            () => null, () => 1, {active: document.querySelector('#b'), matchBounds: true});
+            () => ({contentWidth: 400, contentHeight: 300}), () => 1, {active: document.querySelector('#b'), matchBounds: true});
     `});
     const secondary = page.locator('.tw-block-guide-secondary');
     await expect(secondary.locator('rect')).toHaveCount(4);
     await expect(secondary).toHaveCSS('opacity', '0.12');
+    await expect(page.locator('[data-block-guide="x"][data-active]')).toHaveCSS('fill', 'rgb(250, 204, 21)');
+    for (const axis of ['Horizontal', 'Vertical']) {
+        const ticks = page.locator(`.blocklyScrollbar${axis} .tw-block-guide-scroll-marks rect`);
+        await expect(ticks.first()).toHaveCSS('fill', 'rgb(189, 189, 189)');
+        await expect(ticks.first()).toHaveCSS('stroke', 'rgb(128, 128, 128)');
+        await expect(ticks.last()).toHaveCSS('fill', 'rgb(250, 204, 21)');
+    }
     await expect(page.locator('[data-block-guide="x"][data-active]')).toHaveCSS('fill-opacity', '0.5');
     const vertical = secondary.locator('[data-block-guide="x"]').first();
     const horizontal = secondary.locator('[data-block-guide="y"]').first();
@@ -117,6 +126,8 @@ test('search bands fit the path through zoom and pan, keeping other matches fain
     await expect.poll(() => secondary.locator('[data-block-guide="x"]').last().boundingBox())
         .toMatchObject({x: 45, width: 60});
     await page.mouse.move(47, 3);
+    await expect(vertical).toHaveCSS('fill', 'rgb(128, 128, 128)');
+    await expect(horizontal).toHaveCSS('fill', 'rgb(128, 128, 128)');
     await expect(vertical).toHaveCSS('fill-opacity', '0.7');
     await expect(horizontal).toHaveCSS('fill-opacity', '0.5');
     await page.evaluate(() => {
