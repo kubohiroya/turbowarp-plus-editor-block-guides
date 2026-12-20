@@ -6,7 +6,7 @@
 <img src=".github/readme/figure.en.png" alt="Yellow guide bands crossing the code area at the blocks that match a project search for the variable speed" width="655">
 <!-- /readme-figure -->
 
-Guides that point at blocks in a Scratch Blocks workspace, for TurboWarp Plus Editor. Each block gets a yellow vertical band and a yellow horizontal band behind the blocks, and a tick on each scrollbar, so it can be found even when it is scrolled out of view. Pointing at a band darkens it. One block can be marked active and is drawn stronger than the rest.
+Guides that point at blocks in a Scratch Blocks workspace, for TurboWarp Plus Editor. Each block gets a vertical and a horizontal band behind the blocks, and a tick on each scrollbar, so it can be found even when it is scrolled out of view. Pointing at a band darkens it. One block can be marked active and is drawn stronger than the rest.
 
 Plus Editor uses the guides for the changed blocks in a comparison (`turbowarp-plus-editor-git`) and for the matches of the project search (`turbowarp-plus-editor-workbench`).
 
@@ -22,6 +22,8 @@ guides?.dispose();
 ```
 
 `markWorkspaceBlocks` follows scrolling and zooming (through `workspace.translate`) and changes to the blocks (through a change listener). Blocks that leave the workspace lose their guides; when none is left, for example after switching to another sprite, the guides dispose themselves.
+
+Project search passes `{active: blockId, matchBounds: true}` to fit the bands to the block. The active bands and ticks are yellow. Other matches are light gray, and overlapping bands stay faint. Comparison views use the default fixed-width yellow bands.
 
 `attachBlockGuides(surface, targets, readMetrics, readScale, {canvas, active})` is the lower level: it draws guides to the given SVG groups and returns `schedule()` to call after the workspace moved, `resize()` after the blocks moved or the surface changed size, and `dispose()`.
 
